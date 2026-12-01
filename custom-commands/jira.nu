@@ -29,7 +29,7 @@ def load-or-configure-choices [
   let selected_projects = $projects | sort-by key | tui-picker "Choose projects" [key name] --multi
   if ($selected_projects | is-empty) { return }
 
-  let statuses = fetch-project-statuses $site $headers $selected_projects
+  let statuses = project-statuses $site ($selected_projects | get id)
   if ($statuses | is-empty) { return }
 
   let selected_statuses = $statuses | tui-picker "Choose completed statuses" [name id] --multi
@@ -58,10 +58,11 @@ def fetch-projects [site: string headers: record] {
   $projects
 }
 
-# Projects share statuses across issue types, so merge them by status ID.
-def fetch-project-statuses [site: string headers: record projects: table] {
-  $projects | each {|project|
-    let issue_types = http get --headers $headers $"($site)/rest/api/3/project/($project.id)/statuses"
+# List the distinct statuses available in the given Jira projects.
+export def project-statuses [site: string, project_ids: list] {
+  let headers = {accept: application/json, authorization: $"Basic (jira-basic-token)"}
+  $project_ids | each {|project_id|
+    let issue_types = http get --headers $headers $"($site)/rest/api/3/project/($project_id)/statuses"
     if ($issue_types | is-empty) { [] } else { $issue_types | get statuses | flatten }
   }
   | flatten

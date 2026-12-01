@@ -2,8 +2,9 @@ use std/log
 use ./git-helpers.nu [ repo-info, pr-reviews-folder ]
 use ./git.nu
 use ./worktree-apps.nu
-use ./bitbucket.nu [ pr-info, "get pull-requests" ]
+use ./bitbucket.nu [pr-info "get pull-requests" "get pull-request-page" "select workspace"]
 use ../tools/tui.nu [tui-link-actions]
+use ./atlassian-pager.nu [browse-pages]
 
 # List your authored Bitbucket pull requests.
 @example "List PRs in a workspace" {
@@ -22,27 +23,34 @@ export def list [
 export def widget [
   --workspace: string # Workspace slug; choose interactively when omitted
 ] {
+  list --workspace $workspace | pr-page-widget
+}
+
+def pr-page-widget [--server-search] {
   let columns = [State Display]
   # Keep raw fields for copy/browse alongside display labels.
-  list --workspace $workspace | each {|pr|
+  $in | each {|pr|
     { ...$pr, State: $pr.state, Display: $"👤 ($pr.title)" }
   }
-  | tui search --id pr-query --bind / --fuzzy --columns $columns
+  | if $server_search { $in } else { tui search --id pr-query --bind / --fuzzy --columns $columns }
   | tui table --id pr-rows --focus --multi --columns $columns
   | tui-link-actions
 }
 
-# Browse your Bitbucket pull requests interactively.
+# Browse your Bitbucket pull requests interactively. Use [ or , to go back and ] or . to go forward.
+# / searches PR titles on Bitbucket and returns to page 1. Unmark PRs before paging or searching.
 @example "Open the PR browser for a workspace" {
   pr tui --workspace my-team
 }
 export def tui [
   --workspace: string # Workspace slug; choose interactively when omitted
 ] {
-  widget --workspace $workspace
-  | tui label --status "Space: select  y: copy IDs  Y: copy URLs  b: browse  /: search  q: quit"
-  | tui run
-  | ignore
+  let workspace = $workspace | default --empty { select workspace | get --optional slug }
+  if ($workspace | is-empty) { return }
+  browse-pages "Pull requests" 'Search Bitbucket PR titles' {|cursor, query, _|
+    let page = get pull-request-page --workspace $workspace --cursor $cursor --query $query
+    {ui: ($page.rows | pr-page-widget --server-search), next: $page.next}
+  }
 }
 
 def resolve-dest-branch [dest_branch?: string] {

@@ -1,9 +1,10 @@
 use ./atlassian-helpers.nu [jira-basic-token, base-url]
-use ./jira.nu [setup]
+use ./jira.nu [setup project-statuses]
 use ./search.nu
 use ./git.nu
 use ./worktree-apps.nu
 use ../tools/tui.nu [tui-picker tui-link-actions]
+use ./atlassian-pager.nu [browse-pages]
 
 # Capture the browser opener before ticket start shadows it.
 alias open-browser = start
@@ -36,18 +37,15 @@ def open-ticket [] {
   }
 }
 
-def search-tickets [jql: string] {
+def search-tickets [jql: string, cursor?: string] {
   let site = base-url
   let headers = {
     accept: application/json
     authorization: $"Basic (jira-basic-token)"
   }
-  http post --content-type application/json --headers $headers $"($site)/rest/api/3/search/jql" {
-    jql: $jql
-    fields: [summary priority status]
-    maxResults: 20
-  }
-  | get issues
+  let request = {jql: $jql, fields: [summary priority status], maxResults: 20}
+  let request = if $cursor == null { $request } else { $request | insert nextPageToken $cursor }
+  http post --content-type application/json --headers $headers $"($site)/rest/api/3/search/jql" $request
 }
 
 # Jira defines the priority order; rank only the tickets already loaded.
@@ -55,7 +53,55 @@ def priority-ranks [keys: list<string>] {
   if ($keys | is-empty) { return {} }
   let keys = $keys | each { to json --raw } | str join ", "
   search-tickets ("key IN (" + $keys + ") ORDER BY priority DESC, updated DESC, created ASC")
-    | enumerate | reduce --fold {} {|issue, order| $order | upsert $issue.item.key $issue.index }
+    | get issues | enumerate | reduce --fold {} {|issue, order| $order | upsert $issue.item.key $issue.index }
+}
+
+def ticket-query [choices: record, sort: string = Updated, query: string = ''] {
+  let order = match $sort {
+    Status => 'status ASC, updated DESC, created ASC'
+    Priority => 'priority DESC, updated DESC, created ASC'
+    _ => 'updated DESC, created ASC'
+  }
+  let projects = $choices.project_ids | each { into string | to json --raw } | str join ", "
+  let done_statuses = $choices.done_status_ids | each { into string | to json --raw } | str join ", "
+  let filter = if ($query | is-empty) {
+    ''
+  } else if ($query | str starts-with 'jql:') {
+    let condition = $query | str substring 4.. | str trim
+    if ($condition | is-empty) { error make {msg: 'Enter a JQL condition after jql:'} }
+    $"AND \(($condition)\)"
+  } else {
+    let text_match = $"text ~ ($query | to json --raw)"
+    let needle = $query | str lowercase
+    let status_ids = (project-statuses $choices.site $choices.project_ids
+      | where {|status| $status.name | str lowercase | str contains $needle }
+      | each {|status| $status.id | into string | to json --raw })
+    if ($status_ids | is-empty) {
+      $"AND ($text_match)"
+    } else {
+      $"AND \(($text_match) OR status IN \(($status_ids | str join ', ')\)\)"
+    }
+  }
+  [
+    "(assignee = currentUser() OR assignee was currentUser() OR reporter = currentUser())"
+    ("AND project IN (" + $projects + ")")
+    ("AND status NOT IN (" + $done_statuses + ")")
+    $filter
+    $"ORDER BY ($order)"
+  ] | compact --empty | str join " "
+}
+
+def ticket-page [jql: string, cursor?: string] {
+  let page = search-tickets $jql $cursor
+  let rows = $page.issues | each {|issue|
+    {
+      key: $issue.key
+      name: $issue.fields.summary
+      priority: ($issue | get --optional fields.priority.name | default "None")
+      status: $issue.fields.status.name
+    }
+  }
+  {rows: $rows, next: (if $page.isLast? == true { null } else { $page.nextPageToken? })}
 }
 
 # List Jira tickets using your saved project and status choices.
@@ -67,22 +113,7 @@ def priority-ranks [keys: list<string>] {
 export def list [] {
   let choices = setup
   if ($choices | is-empty) { return [] }
-  let projects = $choices.project_ids | each { into string | to json --raw } | str join ", "
-  let done_statuses = $choices.done_status_ids | each { into string | to json --raw } | str join ", "
-  let jql = [
-    "(assignee = currentUser() OR assignee was currentUser() OR reporter = currentUser())"
-    ("AND project IN (" + $projects + ")")
-    ("AND status NOT IN (" + $done_statuses + ")")
-    "ORDER BY updated DESC, created ASC"
-  ] | str join " "
-  search-tickets $jql | each {|issue|
-    {
-      key: $issue.key
-      name: $issue.fields.summary
-      priority: ($issue | get --optional fields.priority.name | default "None")
-      status: $issue.fields.status.name
-    }
-  }
+  ticket-page (ticket-query $choices) | get rows
 }
 
 # Pick Jira tickets, returning the selected record or records.
@@ -115,9 +146,13 @@ export def pick [
   ticket widget | tui run
 }
 export def widget [] {
+  list | ticket-page-widget
+}
+
+def ticket-page-widget [--server-sort] {
   let site = base-url
-  let tickets = list | insert url {|ticket| $"($site)/browse/($ticket.key)" }
-  let priority_ranks = priority-ranks ($tickets | get key)
+  let tickets = $in | insert url {|ticket| $"($site)/browse/($ticket.key)" }
+  let priority_ranks = if $server_sort { {} } else { priority-ranks ($tickets | get --optional key | default []) }
   let fallback_rank = $priority_ranks | columns | length
   let columns = [Key Status Priority Name]
   # Keep raw fields for copy/browse alongside display labels.
@@ -132,10 +167,13 @@ export def widget [] {
       __ticket_sort: 0
     }
   }
-  $rows
-  | tui search --id ticket-query --bind / --fuzzy --columns $columns
-  | tui table --id ticket-rows --focus --multi --columns $columns
-  | tui bind s {|state|
+  let ui = ($rows
+    | if $server_sort { $in } else { tui search --id ticket-query --bind / --fuzzy --columns $columns }
+    | tui table --id ticket-rows --focus --multi --columns $columns
+    | tui-link-actions)
+  if $server_sort { return $ui }
+
+  $ui | tui bind s {|state|
       let selection = $state.values.ticket-rows
       # Checked rows use positions, so keep their order until they are unmarked.
       if ($selection.row? | is-empty) or ($selection.checked? | is-not-empty) { return }
@@ -147,18 +185,24 @@ export def widget [] {
       }
       $sorted | update __ticket_sort $mode
     }
-  | tui-link-actions
 }
 
-# Browse Jira tickets interactively.
+# Browse Jira tickets interactively. Use [ or , to go back and ] or . to go forward.
+# s cycles Jira sorting. / searches Jira text and partial status names, or accepts a jql: condition.
+# Searching or sorting returns to page 1. Unmark tickets before paging, searching or sorting.
 @example "Open the ticket browser" {
   ticket tui
 }
 export def tui [] {
-  widget
-  | tui label --status "s: sort (unmark first)  Space: mark  y: copy keys  Y: URLs  b: browse  /: search  q: quit"
-  | tui run
-  | ignore
+  let choices = setup
+  if ($choices | is-empty) { return }
+  browse-pages Tickets 'Search Jira: text or jql: condition' --sorts [Updated Status Priority] {|cursor, query, sort|
+    # Keep the exact JQL alongside its cursor so paging doesn't reload status metadata.
+    let jql = if $cursor == null { ticket-query $choices $sort $query } else { $cursor.jql }
+    let page = ticket-page $jql $cursor.token?
+    let next = if ($page.next | is-empty) { null } else { {jql: $jql, token: $page.next} }
+    {ui: ($page.rows | ticket-page-widget --server-sort), next: $next}
+  }
 }
 
 def branch-summary-words [text: string] {

@@ -80,29 +80,41 @@ export def "get repositories" [
 export def "get pull-requests" [
   --workspace: string # Workspace slug; choose interactively when omitted
 ] {
-  let workspace = $workspace | default --empty { select workspace | get --optional slug }
-  if ($workspace | is-empty) { return [] }
-  let headers = bitbucket-headers
-  let user_id = bitbucket-get user $headers | get uuid | url encode
-  let slug = $workspace | url encode
-  let states = "state=OPEN&state=MERGED&state=DECLINED&state=SUPERSEDED"
+  get pull-request-page --workspace $workspace | get rows
+}
 
-  bitbucket-get $"workspaces/($slug)/pullrequests/($user_id)?($states)&pagelen=20&sort=-updated_on" $headers
-  | get values
-  | each {|pr|
-      let repository = $pr.destination.repository.full_name
-      {
-        key: $"($repository)#($pr.id)"
-        repository: $repository
-        title: $pr.title
-        state: (if $pr.state == "OPEN" and $pr.draft? == true { "DRAFT" } else { $pr.state })
-        role: Author
-        author: $pr.author.display_name
-        url: $pr.links.html.href
-        updated: ($pr.updated_on | into datetime)
-      }
+# Fetch one page of authored pull requests and its continuation URL.
+export def "get pull-request-page" [--workspace: string, --cursor: string, --query: string = ''] {
+  let headers = bitbucket-headers
+  let path = if $cursor == null {
+    let workspace = $workspace | default --empty { select workspace | get --optional slug }
+    if ($workspace | is-empty) { return {rows: [], next: null} }
+    let user_id = bitbucket-get user $headers | get uuid | url encode
+    let slug = $workspace | url encode
+    let states = "state=OPEN&state=MERGED&state=DECLINED&state=SUPERSEDED"
+    let filter = if ($query | is-empty) { '' } else {
+      "&q=" + ($"title ~ ($query | to json --raw)" | url encode)
     }
-  | sort-by updated --reverse
+    $"workspaces/($slug)/pullrequests/($user_id)?($states)&pagelen=20&sort=-updated_on($filter)"
+  } else {
+    $cursor | str replace --regex '^https://api\.bitbucket\.org/2\.0/' ''
+  }
+
+  let page = bitbucket-get $path $headers
+  let rows = $page.values | each {|pr|
+    let repository = $pr.destination.repository.full_name
+    {
+      key: $"($repository)#($pr.id)"
+      repository: $repository
+      title: $pr.title
+      state: (if $pr.state == "OPEN" and $pr.draft? == true { "DRAFT" } else { $pr.state })
+      role: Author
+      author: $pr.author.display_name
+      url: $pr.links.html.href
+      updated: ($pr.updated_on | into datetime)
+    }
+  }
+  {rows: $rows, next: $page.next?}
 }
 
 # Get repository and branch details from a Bitbucket PR URL.
