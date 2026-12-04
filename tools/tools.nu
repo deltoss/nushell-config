@@ -1,5 +1,4 @@
 use ./fzf.nu *
-use ./yazi.nu *
 use ./nvim.nu *
 use ./1password.nu *
 use ./ripgrep.nu *
@@ -21,3 +20,6 @@ source ./starship.nu
 source ./git-wt.nu
 source ./worktrunk.nu
 source ./zellij.nu
+
+# Yazi needs to be configured after Zoxide
+use ./yazi.nu *

@@ -1,12 +1,14 @@
 # Load only the integrations needed on Termux.
 use ../../tools/fzf.nu *
-use ../../tools/yazi.nu *
 use ../../tools/nvim.nu *
 use ../../tools/ripgrep.nu *
 use ../../tools/bat.nu *
 source ../../tools/zoxide.nu
 source ../../tools/starship.nu
 source ../../tools/zellij.nu
+
+# Yazi needs to be configured after Zoxide
+use ../../tools/yazi.nu *
 
 # Load completions before custom commands that override them.
 use ../../nu_scripts/custom-completions/rg/rg-completions.nu *
