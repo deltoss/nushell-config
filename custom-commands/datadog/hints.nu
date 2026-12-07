@@ -9,7 +9,7 @@ def manager-widget [repository: string, message: string]: table -> any {
     | tui label $message
     | tui search --id hint-search --bind / --fuzzy --columns [Hint Service]
     | tui table --id hint-rows --focus --columns [Hint Service]
-    | tui label --status "a/Ctrl+N: Add  e/Enter: Edit  Delete: Remove  Ctrl+R: Refresh  /: Filter  q: Quit"
+    | tui label "a/Ctrl+N: Add  e/Enter: Edit  Delete: Remove  Ctrl+R: Refresh  /: Filter  q: Quit"
     | tui bind a {|| {action: submit, selected: {action: add}} }
     | tui bind ctrl+n {|| {action: submit, selected: {action: add}} }
     | tui bind ctrl+r {|| {action: submit, selected: {action: refresh}} })
@@ -31,7 +31,7 @@ def edit-rule [rule?: record] {
       | tui label $message
       | tui textbox --id service --title Service --value $draft.service --focus
       | tui textbox --id hint --title Hint --value ($draft.hint | default '')
-      | tui label --status 'Tab: Switch field  Enter: Save  Ctrl+C: Cancel'
+      | tui label 'Tab: Switch field  Enter: Save  Ctrl+C: Cancel'
       | tui run --dialog --size [90 16])
     if $result.action != 'submit' { return null }
     $draft = {service: $result.values.service, hint: $result.values.hint}

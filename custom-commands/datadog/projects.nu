@@ -1,25 +1,15 @@
-use ../git-helpers.nu [parse-git-url]
+use ../git-helpers.nu
 
-# Git origin, not the checkout path, identifies a project across worktrees and clones.
 export def repository-key []: nothing -> string {
-  let origin = ^git config --get remote.origin.url | complete
-  if $origin.exit_code != 0 or ($origin.stdout | str trim | is-empty) {
-    error make {msg: "No Git origin found in cwd. Run inside a repository with an origin, or set $env.DD_SERVICE"}
+  try { git-helpers repository-key } catch {|error|
+    error make {msg: $"($error.msg), or set $env.DD_SERVICE"}
   }
-  let repository = parse-git-url ($origin.stdout | str trim | str replace --regex '/+$' '')
-  if $repository == null or ($repository.host? | is-empty) or ($repository.repository? | is-empty) {
-    error make {msg: "Cannot identify the Git origin. Use an SSH/HTTPS origin, or set $env.DD_SERVICE"}
-  }
-  let host = $repository.host | str replace --regex '^.*@' '' | str lowercase
-  $"($host)/($repository.path)"
 }
 
 export def repository-root []: nothing -> string {
-  let result = ^git rev-parse --show-toplevel | complete
-  if $result.exit_code != 0 {
-    error make {msg: "Run inside a Git worktree, or set $env.DD_SERVICE"}
+  try { git-helpers repository-root } catch {|error|
+    error make {msg: $"($error.msg), or set $env.DD_SERVICE"}
   }
-  $result.stdout | str trim | path expand --strict
 }
 
 export def normalize-rule [rule: record]: nothing -> record {

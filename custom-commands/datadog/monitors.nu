@@ -89,7 +89,7 @@ export def run-monitor-tui [query?: string] {
   mut page = load-monitor-page $query
   loop {
     let result = ($page | monitor-page-widget --paging
-      | tui label --status "[/,: Previous  ]/.: Next  Ctrl+R: First page/refresh (unmark first)  Space: Check  y: Copy IDs  Y: Copy URLs  b: Browse  /: Filter  q: Quit"
+      | tui label "[/,: Previous  ]/.: Next  Ctrl+R: First page/refresh (unmark first)  Space: Check  y: Copy IDs  Y: Copy URLs  b: Browse  /: Filter  q: Quit"
       | tui run)
     if $result.action != 'submit' { return }
     let action = match $result.selected {

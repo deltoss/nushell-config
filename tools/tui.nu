@@ -110,7 +110,7 @@ export def tui-picker [
       }
     }
   }
-  let result = $ui | tui label --status $hint | tui run
+  let result = $ui | tui label $hint | tui run
 
   if $result.action != "submit" {
     return (if $multi { [] } else { null })

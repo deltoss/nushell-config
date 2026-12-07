@@ -63,7 +63,7 @@ def back [items: list, state: record] {
 export def menu-ui [items: list] {
   let ui = (rows $items []
     | tui select --id choices --title "Leader" --display label --focus
-    | tui label --status "← back  → open  ↑↓ move  Enter choose  letters: shortcuts  q/Esc: quit")
+    | tui label "← back  → open  ↑↓ move  Enter choose  letters: shortcuts  q/Esc: quit")
   (chords $items | reduce --fold $ui {|key, app|
     $app | tui bind $key {|state| shortcut $items $state $key }
   })

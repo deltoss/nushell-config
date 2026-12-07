@@ -25,7 +25,7 @@ export def browse-pages [
     let search = if ($query | is-empty) { '' } else { $" | Search: ($query)" }
     let ui = ($page.ui
       | tui label --titlebar $"($title)($sort) | Page ($index + 1) | ($progress)($search)"
-      | tui label --status ($message | default --empty $hint))
+      | tui label ($message | default --empty $hint))
     let result = ($bindings | reduce --fold $ui {|binding, ui|
       let action = $binding.action
       $ui | tui bind $binding.key {|state|
@@ -43,7 +43,7 @@ export def browse-pages [
     }
     let next_query = if $action == search {
       let input = (tui textbox --id query --title $search_title --value $query --focus
-        | tui label --status 'Enter: Apply  Ctrl+C: Cancel  Empty: Clear'
+        | tui label 'Enter: Apply  Ctrl+C: Cancel  Empty: Clear'
         | tui run --dialog --size [64 7])
       if $input.action != 'submit' { continue }
       $input.values.query | str trim

@@ -81,7 +81,7 @@ def reload-log-state []: record -> record {
 
 def edit-log-option [title: string, value: string] {
   let result = (tui textbox --id option --title $title --value $value --focus
-    | tui label --status "Enter: Apply  Ctrl+C: Cancel"
+    | tui label "Enter: Apply  Ctrl+C: Cancel"
     | tui run --dialog --size [60 7])
   if $result.action == "submit" { $result.values.option | str trim }
 }
@@ -94,7 +94,7 @@ def edit-log-levels [levels: list<string>] {
     | tui label $"Current: ($current)"
     | tui label 'Choose replacement levels, or press a for all levels'
     | tui table --id levels --focus --multi --columns [Level]
-    | tui label --status 'Space: Check  Enter: Apply  a: All levels  Ctrl+C: Cancel'
+    | tui label 'Space: Check  Enter: Apply  a: All levels  Ctrl+C: Cancel'
     | tui bind a {|| {action: submit, selected: {mode: all}} }
     | tui run --dialog --size [72 18])
   if $result.action != 'submit' { return null }
@@ -213,7 +213,7 @@ def log-widget [state: record, selection_file: path] {
         (tui log --id log-details --from logs --title Details {|row| $row.details | to json | nu-highlight | lines })
       ]
     | tui label 'Tab/Shift+Tab: Focus  Up/Down/PgUp/PgDn: Scroll  Home/End: Top/Bottom'
-    | tui label --status $hint
+    | tui label $hint
     | tui bind space {|tui_state|
         if $tui_state.focused != logs { return }
         let index = $tui_state.values.logs.row?.log_index?

@@ -41,6 +41,29 @@ export def parse-git-url [url: string] {
   }
 }
 
+# Git origin, not the checkout path, identifies a project across worktrees and clones.
+export def repository-key []: nothing -> string {
+  let origin = ^git config --get remote.origin.url | complete
+  if $origin.exit_code != 0 or ($origin.stdout | str trim | is-empty) {
+    error make {msg: "No Git origin found in cwd. Run inside a repository with an origin"}
+  }
+  let repository = parse-git-url ($origin.stdout | str trim | str replace --regex '/+$' '')
+  if $repository == null or ($repository.host? | is-empty) or ($repository.repository? | is-empty) {
+    error make {msg: "Cannot identify the Git origin. Use an SSH/HTTPS origin"}
+  }
+  let host = $repository.host | str replace --regex '^.*@' '' | str lowercase
+  $"($host)/($repository.path)"
+}
+
+export def repository-root []: nothing -> string {
+  let result = ^git rev-parse --show-toplevel | complete
+  if $result.exit_code != 0 {
+    error make {msg: "Run inside a Git worktree"}
+  }
+  $result.stdout | str trim | path expand --strict
+}
+
+
 export def repo-info [] {
   let remote_url = (git config --get remote.origin.url | str trim)
   let branch = (git branch --show-current | str trim)

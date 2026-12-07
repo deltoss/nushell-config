@@ -5,6 +5,7 @@ export module ./jira.nu
 export module ./ticket.nu
 export module ./pr.nu
 export module ./datadog
+export module ./pipelines
 export module ./dashboard.nu
 export module ./bitbucket.nu
 export module ./kill.nu
