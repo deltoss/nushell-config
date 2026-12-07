@@ -140,6 +140,8 @@ def pipeline-row [name: string, context: record] {
     ]
     let execution = $response.pipelineExecutionSummaries | get --optional 0
     let revisions = $execution.sourceRevisions? | default []
+    let ids = $revisions | get --optional revisionId | default [] | compact
+    let commit = $ids | where {|id| $id =~ '(?i)^(?:[a-f0-9]{40}|[a-f0-9]{64})$' } | get --optional 0
     let started = if $execution.startTime? != null { $execution.startTime | into datetime }
     let local_started = if $started == null { '' } else {
       let format = $env.config.datetime_format.normal? | default '%Y-%m-%d %H:%M:%S'
@@ -150,7 +152,8 @@ def pipeline-row [name: string, context: record] {
       Pipeline: $name
       Status: ($execution.status? | default 'No runs')
       Started: $local_started
-      'Run revision': ($revisions | get --optional revisionId | default [] | compact | each {|id| $id | str substring 0..11 } | str join ', ')
+      'Run revision': ($ids | each {|id| $id | str substring 0..11 } | str join ', ')
+      commit: $commit
       details: (run-details $execution $revisions $started)
     }
   } catch {|error|
