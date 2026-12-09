@@ -161,10 +161,21 @@ def pipeline-row [name: string, context: record] {
   }
 }
 
+def pipeline-url [name: string, region: string] {
+  let host = match $region {
+    $r if ($r | str starts-with 'cn-') => 'console.www.amazonaws.cn'
+    $r if ($r | str starts-with 'us-gov-') => $"($r).console.amazonaws-us-gov.com"
+    _ => $"($region).console.aws.amazon.com"
+  }
+  $"https://($host)/codesuite/codepipeline/pipelines/($name)/view?region=($region)"
+}
+
 def pipeline-rows [selection: record] {
   try {
     checked-account $selection | ignore
-    $selection.pipelines | par-each --keep-order {|name| pipeline-row $name $selection }
+    $selection.pipelines | par-each --keep-order {|name|
+      pipeline-row $name $selection | insert url (pipeline-url $name $selection.region)
+    }
   } catch {|error|
     [{Pipeline: 'AWS context', Status: 'Error', Started: '', 'Run revision': '', details: ($error.msg | lines)}]
   }

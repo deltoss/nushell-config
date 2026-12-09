@@ -49,7 +49,11 @@ def pipeline-widget [folder: string, overview: record] {
   $overview.rows
   | tui label --titlebar $"($overview.label) | ($folder | default --empty 'Repository')"
   | tui table --focus --columns $columns
-  | tui label 'Enter: Details  Ctrl+R: Refresh  p: Reselect pipelines or change context  q: Quit'
+  | tui label 'Enter: Details  b: Browse  Ctrl+R: Refresh  p: Reselect / context  q: Quit'
+  | tui bind b {|state|
+    let url = $state.selected.url?
+    if $url != null { start $url | ignore }
+  }
   | tui bind ctrl+r {|| {action: submit, selected: refresh} }
   | tui bind p {|| {action: submit, selected: reselect} }
 }
@@ -94,7 +98,8 @@ def project-context [] {
 # Remembers pipeline selections and their context in $nu.data-dir/pipelines/project-pipelines.json.
 # Folder bindings inherit down the tree and override the repository default.
 # Choose Search pipelines, then use / to filter. Space checks rows; Enter confirms them.
-# In the dashboard, Enter opens the highlighted pipeline's latest execution. Esc returns to the list.
+# In the dashboard, b opens the highlighted pipeline in the AWS console.
+# Enter opens its latest execution. Esc returns to the list.
 # In details, y copies six characters from the first Git commit SHA, when present.
 # AWS CodePipeline uses your existing credentials and never writes to AWS.
 @example 'Browse pipelines for the current checkout' { pipelines tui }
