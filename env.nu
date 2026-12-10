@@ -93,6 +93,14 @@ let env_file = ($nu.default-config-dir | path join ".env.json")
 let vars = if ($env_file | path exists) { open $env_file } else { {} }
 load-env $vars
 
+if $nu.os-info.name == "windows" {
+  let mise_data = $env.MISE_DATA_DIR? | default ($env.LOCALAPPDATA | path join mise)
+  let shims = $mise_data | path join shims | path expand
+  if ($shims | path exists) {
+    $env.PATH = ($env.PATH | where {|entry| $entry != $shims } | prepend $shims)
+  }
+}
+
 # Cache Git's system-config path to avoid Starship's Windows `git --exec-path`
 # lookup on each prompt render. On Linux, its Git library uses
 # GIT_CONFIG_SYSTEM or /etc/gitconfig without that lookup.
