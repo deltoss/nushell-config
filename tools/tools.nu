@@ -14,7 +14,6 @@ use (if ($nu.os-info.name == "windows") { "./msys2.nu" } else { null }) *
 
 source ./tv.nu
 source ./zoxide.nu
-source ./mise.nu
 source ./aichat/aichat.nu
 source ./starship.nu
 source ./git-wt.nu

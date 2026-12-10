@@ -93,12 +93,17 @@ let env_file = ($nu.default-config-dir | path join ".env.json")
 let vars = if ($env_file | path exists) { open $env_file } else { {} }
 load-env $vars
 
-if $nu.os-info.name == "windows" {
-  let mise_data = $env.MISE_DATA_DIR? | default ($env.LOCALAPPDATA | path join mise)
-  let shims = $mise_data | path join shims | path expand
-  if ($shims | path exists) {
-    $env.PATH = ($env.PATH | where {|entry| $entry != $shims } | prepend $shims)
+# Make mise-managed tools available without activation or overriding system tools.
+let mise_data = ($env.MISE_DATA_DIR? | default {
+  if $nu.os-info.name == "windows" {
+    $env.LOCALAPPDATA | path join mise
+  } else {
+    $env.XDG_DATA_HOME? | default ($home_dir | path join ".local" "share") | path join mise
   }
+})
+let mise_shims = ($mise_data | path join shims | path expand)
+if ($mise_shims | path type) == "dir" {
+  $env.PATH = ($env.PATH | where {|entry| ($entry | path expand) != $mise_shims } | append $mise_shims)
 }
 
 # Cache Git's system-config path to avoid Starship's Windows `git --exec-path`

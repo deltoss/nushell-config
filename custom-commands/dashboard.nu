@@ -34,7 +34,7 @@ export def main [
   let pr_command = $"use ($pr_module | to nuon); pr tui --workspace ($workspace | to nuon)"
   let datadog_command = $"use ($datadog_module | to nuon); datadog monitor tui"
   # Panes inherit Zellij's PATH, which may lack mise-managed tools.
-  # Non-interactive Nu does not run mise's prompt hook, so use `mise exec`.
+  # Use `mise exec` so the panes do not depend on shell startup for mise's environment.
   let executable = $mise.path | to json --raw
   let nu_executable = layout-path $nu.current-exe
   let cwd = layout-path $env.PWD
