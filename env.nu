@@ -56,6 +56,7 @@ if $nu.os-info.name == "windows" {
 }
 $env.XDG_CONFIG_HOME = "~/.config" | path expand
 $env.EDITOR = "nvim"
+$env.NODE_USE_SYSTEM_CA = 1
 
 if $nu.os-info.name == "windows" {
   # Configure Yazi to open files correctly on Windows.
