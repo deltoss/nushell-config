@@ -167,7 +167,7 @@ export def self-review [dest_branch: string] {
   if ($env.ZELLIJ? | is-not-empty) {
     (^zellij action new-pane
       --cwd $worktree --stacked --no-focus --close-on-exit --name pi
-      -- pi "/skill:hunk-self-review") | ignore
+      -- $nu.current-exe --env-config $nu.env-path -c 'exec pi "/skill:hunk-self-review"') | ignore
   } else {
     ^pi "/skill:hunk-self-review"
   }
