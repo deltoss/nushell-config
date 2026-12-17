@@ -140,6 +140,6 @@ export def pr-info [pr_url: string] {
     title: $pr.title
     source_branch: $pr.source.branch.name
     dest_branch: $pr.destination.branch.name
-    clone_url: $"git@bitbucket.org:($parsed.workspace)/($parsed.repository).git"
+    clone_url: $"git@ssh.bitbucket.org:($parsed.workspace)/($parsed.repository).git"
   }
 }
