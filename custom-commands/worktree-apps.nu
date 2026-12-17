@@ -109,9 +109,14 @@ export def launch [base: string, worktree: path, modes?: list<string>, --edit] {
         -- ...$command) | ignore
 
       if $mode == "hunk" {
+        let ai_command = if $edit {
+          [nu]
+        } else {
+          [$nu.current-exe --env-config $nu.env-path -c 'exec pi --no-approve --no-session "/skill:hunk-review"']
+        }
         (^zellij action new-pane
           --cwd $worktree --stacked --close-on-exit --name "🤖 Hunk AI"
-          -- nu) | ignore
+          -- ...$ai_command) | ignore
       }
     } else {
       do {
