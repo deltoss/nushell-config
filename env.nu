@@ -42,11 +42,6 @@ let missing_executable_paths = (
 $env.PATH ++= $missing_executable_paths
 
 if $nu.os-info.name == "linux" {
-  # Conditionally import cargo's env.nu, only if it exists
-  const path = "~/.cargo/env.nu" 
-  const source = if ($path | path exists) { $path } else { null }
-  source $source
-
   $env.DOTNET_ROOT = ($nu.home-dir | path join ".dotnet") # So `dotnet tool` works
   $env.HOMEBREW_PREFIX = "/home/linuxbrew/.linuxbrew"
 }
