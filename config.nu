@@ -20,10 +20,8 @@ $env.hooks.pre-pr-raise = ($env.hooks.pre-pr-raise? | default [])
 
 source ./tools/tools.nu
 
-# Aliases and `extern` completions are parse-time definitions.
-# They can't be wrapped in a `if $nu.is-interactive`. It'd silently discards
-# every alias and completion. Keep them at top level.
-source ./custom-completions/custom-completions.nu
+# Select the completion file at parse time so its declarations stay at top level.
+source (if $nu.is-interactive { "./custom-completions/custom-completions.nu" } else { null })
 
 # Loaded after the completions on purpose: an `extern` and a `def` of the same name
 # are both plain declarations, so the last one parsed wins. The other way round,
