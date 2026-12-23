@@ -2,7 +2,7 @@
 export alias F = fzf
 
 # Find a line of text and return Neovim arguments for its location.
-@example "Open a matching file at the selected line and column" { nvim ...(G) }
+@example "Open a matching file at the selected line and column" { nvim (G) }
 export def G [] {
   let hit = ($in | search grep | get --optional selections.0)
   if ($hit | is-empty) { return [] }
