@@ -1,4 +1,5 @@
 use ../tools/visual-studio.nu [devenv]
+use ../tools/nvim.nu
 
 def "get folder" [] {
   if ($in | path type) == "dir" {
@@ -32,6 +33,7 @@ export def --env menu []: string -> nothing, list<string> -> nothing, record -> 
   }
   if ($selections | is-empty) { return }
   let first_selection = $selections | first
+  if ($first_selection.path? | is-empty) { return }
 
   print $"(ansi bo)(ansi blue)=== Open With ===(ansi reset)"
   if (commandline | is-not-empty) {
@@ -54,16 +56,7 @@ export def --env menu []: string -> nothing, list<string> -> nothing, record -> 
     let key = (input listen --types [key])
     match [$key.code $key.modifiers] {
       ['p', []] => { commandline edit --insert $first_selection.path; break }
-      ['n', []] => {
-        if ($first_selection.line? | is-not-empty) {
-          let line = $first_selection.line | into int
-          let column = $first_selection.column? | default 1 | into int
-          ^nvim $"+call cursor\(($line),($column)\)" -- $first_selection.path
-        } else {
-          ^nvim -- $first_selection.path
-        }
-        break
-      }
+      ['n', []] => { nvim $first_selection; break }
       ['v', []] => {
         $selections | par-each {|selection|
           devenv $selection.path

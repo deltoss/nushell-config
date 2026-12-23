@@ -2,21 +2,25 @@
 export alias F = fzf
 
 # Find a line of text and return the matching path, line, column and text.
+# On cancellation, return the same record shape with null fields.
 @example "Open a matching file at the selected line and column" { nvim (G) }
 @example "Get the path of a grep match" { G | get path }
-export def G [] {
-  $in | search grep | get --optional selections.0
+export def G []: oneof<string, nothing> -> record<path: oneof<string, nothing>, line: oneof<int, nothing>, column: oneof<int, nothing>, text: oneof<string, nothing>> {
+  $in
+  | search grep
+  | get --optional selections.0
+  | default {path: null, line: null, column: null, text: null}
 }
 
 # Find a directory under the current directory and return its path.
 @example "Change to a selected directory" { cd (D) }
 export def D [] {
   let result = (^fd --type d | ^fzf --header "Find - Directories" --preview $env.FZF_CUSTOM_PREVIEW | complete)
-  if $result.exit_code in [1 130] { return }
-  if $result.exit_code != 0 {
-    error make {msg: $"Directory picker failed: ($result.stderr | str trim)"}
+  match $result.exit_code {
+    0 => ($result.stdout | lines | first)
+    1 | 130 => null
+    _ => { error make {msg: $"Directory picker failed: ($result.stderr | str trim)"} }
   }
-  $result.stdout | lines | first
 }
 
 # Pick an existing Git branch and return its name.
