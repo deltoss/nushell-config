@@ -1,10 +1,12 @@
 # Pick a value or record using fzf.
 export alias F = fzf
 
-# Find a line of text and return its file path.
-@example "Open a matching file in Neovim" { nvim (G) }
+# Find a line of text and return Neovim arguments for its location.
+@example "Open a matching file at the selected line and column" { nvim ...(G) }
 export def G [] {
-  $in | search grep | get --optional selections.0.path
+  let hit = ($in | search grep | get --optional selections.0)
+  if ($hit | is-empty) { return [] }
+  [$"+call cursor\(($hit.line),($hit.column)\)" "--" $hit.path]
 }
 
 # Find a directory under the current directory and return its path.
