@@ -9,7 +9,8 @@ use ../nu_scripts/custom-completions/bat/bat-completions.nu *
 use ../nu_scripts/custom-completions/docker/docker-completions.nu *
 use ../nu_scripts/custom-completions/podman/podman-completions.nu *
 use ../nu_scripts/custom-completions/dotnet/dotnet-completions.nu *
-use ../nu_scripts/custom-completions/op/op-completions.nu *
+# Disabled until upstream fixes flag syntax rejected by Nushell 0.118.
+# use ../nu_scripts/custom-completions/op/op-completions.nu *
 use ../nu_scripts/custom-completions/bitwarden-cli/bitwarden-cli-completions.nu *
 use ../nu_scripts/custom-completions/aws/aws-completions.nu *
 use ../nu_scripts/custom-completions/zellij/zellij-completions.nu *
